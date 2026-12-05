@@ -960,18 +960,18 @@
     function registerCustomCslInEngine(styleId, xmlString) {
   try {
     if (!Cite || !Cite.plugins || !Cite.plugins.config) {
-      console.error('Citation.js plugins config is not available');
+      alert(error('Citation.js plugins config is not available'));
       return false;
     }
     const cslConfig = Cite.plugins.config.get('@csl');
     if (!cslConfig || !cslConfig.templates || typeof cslConfig.templates.add !== 'function') {
-      console.error('@csl templates registry not found:', cslConfig);
+      alert('@csl templates registry not found:', cslConfig));
       return false;
     }
     cslConfig.templates.add(styleId, xmlString);
     return true;
   } catch (err) {
-    console.error('Failed to register custom CSL template:', err);
+    alert(error('Failed to register custom CSL template:', err));
     return false;
   }
 }
@@ -1317,6 +1317,7 @@ function formatCiteInstance(citeObj) {
           throw new Error(`HTTP ${response.status}`);
         }
         const xmlText = await response.text();
+        alert(xmlText);
         const urlFilename = url.split('/').pop().replace(/\.(csl|xml)$/i, '') || 'Remote CSL Style';
         await saveAndActivateCustomCsl(xmlText, urlFilename, url);
         urlInput.value = '';
@@ -1326,6 +1327,7 @@ function formatCiteInstance(citeObj) {
       } finally {
         btn.disabled = false;
         btn.textContent = 'Load CSL URL';
+        
       }
     }
 
