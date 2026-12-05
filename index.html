@@ -960,18 +960,18 @@
     function registerCustomCslInEngine(styleId, xmlString) {
   try {
     if (!Cite || !Cite.plugins || !Cite.plugins.config) {
-      alert('Citation.js plugins config is not available');
+      showToast('Citation.js plugins config is not available');
       return false;
     }
     const cslConfig = Cite.plugins.config.get('@csl');
     if (!cslConfig || !cslConfig.templates || typeof cslConfig.templates.add !== 'function') {
-      alert('@csl templates registry not found:', cslConfig);
+      showToast('@csl templates registry not found:', cslConfig);
       return false;
     }
     cslConfig.templates.add(styleId, xmlString);
     return true;
   } catch (err) {
-    alert(error('Failed to register custom CSL template:', err));
+ showToast('Failed to register custom CSL template:', err));
     return false;
   }
 }
@@ -989,7 +989,6 @@
     
 function formatCiteInstance(citeObj) {
   const templateId = appState.activeCslId || 'apa';
-  alert(appState.activeCslId);
   const formatOpts = {
     format: 'html',
     template: templateId,
