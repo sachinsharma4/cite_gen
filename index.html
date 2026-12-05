@@ -958,24 +958,25 @@
        4. CITATION.JS FORMATTING & CSL REGISTRATION
        ========================================================================== */
     function registerCustomCslInEngine(styleId, xmlString) {
-      try {
-        if (!Cite || !Cite.CSL || !Cite.CSL.register) return false;
-        const templates = Cite.CSL.register.get('templates');
-        if (templates && typeof templates.add === 'function') {
-          templates.add(styleId, xmlString);
-          return true;
-        }
-        // Fallback plugin config registration
-        const config = Cite.plugins.config.get('@csl');
-        if (config && config.templates) {
-          config.templates.add(styleId, xmlString);
-          return true;
-        }
-      } catch (err) {
-        console.error('CSL registration warning:', err);
-      }
+  try {
+    if (!Cite || !Cite.plugins || !Cite.plugins.config) {
+      console.error('Citation.js plugins config is not available');
       return false;
     }
+    const cslConfig = Cite.plugins.config.get('@csl');
+    if (!cslConfig || !cslConfig.templates || typeof cslConfig.templates.add !== 'function') {
+      console.error('@csl templates registry not found:', cslConfig);
+      return false;
+    }
+    cslConfig.templates.add(styleId, xmlString);
+    return true;
+  } catch (err) {
+    console.error('Failed to register custom CSL template:', err);
+    return false;
+  }
+}
+
+
 
     function getStyleDisplayName(styleId) {
       const builtin = BUILTIN_CSL_STYLES.find((s) => s.id === styleId);
@@ -985,67 +986,62 @@
     }
 
     function formatCiteInstance(citeObj) {
-      const templateId = appState.activeCslId || 'apa';
 
-      // Format Bibliography HTML and Plain Text
-      let formattedHtml = '';
-      let formattedText = '';
-      let inText = '';
+    
+function formatCiteInstance(citeObj) {
+  const templateId = appState.activeCslId || 'apa';
+  const formatOpts = {
+    format: 'html',
+    template: templateId,
+    lang: 'en-US',
+    downgradeCsl: true
+  };
 
-      try {
-        formattedHtml = citeObj.format('bibliography', {
-          format: 'html',
-          template: templateId,
-          lang: 'en-US'
-        });
-        formattedText = citeObj.format('bibliography', {
-          format: 'text',
-          template: templateId,
-          lang: 'en-US'
-        }).trim();
-        inText = citeObj.format('citation', {
-          format: 'text',
-          template: templateId,
-          lang: 'en-US'
-        }).trim();
-      } catch (err) {
-        console.warn('Fallback to APA due to template formatting error:', err);
-        formattedHtml = citeObj.format('bibliography', { format: 'html', template: 'apa', lang: 'en-US' });
-        formattedText = citeObj.format('bibliography', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
-        inText = citeObj.format('citation', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
-      }
+  let formattedHtml = '';
+  let formattedText = '';
+  let inText = '';
 
-      // Generate BibTeX representation
-      const bibtex = citeObj.format('bibtex').trim();
-      const cslDataArray = citeObj.get({ format: 'real', type: 'json' });
-      const primaryItem = cslDataArray[0] || {};
+  try {
+    formattedHtml = citeObj.format('bibliography', formatOpts);
+    formattedText = citeObj.format('bibliography', { ...formatOpts, format: 'text' }).trim();
+    inText = citeObj.format('citation', { ...formatOpts, format: 'text' }).trim();
+  } catch (err) {
+    console.error(`CSL template "${templateId}" failed, falling back to APA:`, err);
+    showToast(`Style "${getStyleDisplayName(templateId)}" failed to render; check console or reload.`, 'error');
+    formattedHtml = citeObj.format('bibliography', { format: 'html', template: 'apa', lang: 'en-US' });
+    formattedText = citeObj.format('bibliography', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
+    inText = citeObj.format('citation', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
+  }
 
-      // Extract readable metadata for library cards & search
-      const authorsList = (primaryItem.author || []).map((a) => {
-        if (a.literal) return a.literal;
-        return [a.given, a.family].filter(Boolean).join(' ');
-      });
-      const year =
-        primaryItem.issued &&
-        primaryItem.issued['date-parts'] &&
-        primaryItem.issued['date-parts'][0]
-          ? String(primaryItem.issued['date-parts'][0][0])
-          : 'n.d.';
+  const bibtex = citeObj.format('bibtex').trim();
+  const cslDataArray = citeObj.get({ format: 'real', type: 'json' });
+  const primaryItem = cslDataArray[0] || {};
 
-      return {
-        cslJson: primaryItem,
-        formattedHtml,
-        formattedText,
-        inText: inText || '(Author, Year)',
-        bibtex,
-        title: primaryItem.title || 'Untitled Reference',
-        authorsText: authorsList.join(', ') || 'Unknown Author',
-        year,
-        type: primaryItem.type || 'article-journal',
-        doi: primaryItem.DOI || ''
-      };
-    }
+  const authorsList = (primaryItem.author || []).map((a) => {
+    if (a.literal) return a.literal;
+    return [a.given, a.family].filter(Boolean).join(' ');
+  });
+  const year =
+    primaryItem.issued &&
+    primaryItem.issued['date-parts'] &&
+    primaryItem.issued['date-parts'][0]
+      ? String(primaryItem.issued['date-parts'][0][0])
+      : 'n.d.';
 
+  return {
+    cslJson: primaryItem,
+    formattedHtml,
+    formattedText,
+    inText: inText || '(Author, Year)',
+    bibtex,
+    title: primaryItem.title || 'Untitled Reference',
+    authorsText: authorsList.join(', ') || 'Unknown Author',
+    year,
+    type: primaryItem.type || 'article-journal',
+    doi: primaryItem.DOI || ''
+  };
+}
+    
     function updatePreviewUI(citationData) {
       appState.currentCitation = citationData;
 
