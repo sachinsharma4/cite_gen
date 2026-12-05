@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CiteViolet — Citation Generator & CSL Manager</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Citation.js Browser Bundle (Core + DOI + BibTeX + CSL plugins included) -->
+  <script src="https://cdn.jsdelivr.net/npm/citation-js@0.7.14/build/citation.min.js"></script>
+
+  <!-- Tailwind Custom Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       THEME DESIGN TOKENS: Night Mode, Sepia Mode, and E-ink Day Mode
+       ========================================================================== */
+    :root,
+    [data-theme="night"] {
+      --bg-app: #0c0a15;
+      --bg-surface: #151226;
+      --bg-surface-elevated: #1e1936;
+      --bg-input: #110e1f;
+      --border-subtle: #2d264d;
+      --border-strong: #453a75;
+      --text-primary: #f3f0ff;
+      --text-secondary: #b8b0d8;
+      --text-muted: #7d73a6;
+      --accent-primary: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --accent-soft: rgba(139, 92, 246, 0.16);
+      --accent-text: #c4b5fd;
+      --shadow-card: 0 10px 25px -5px rgba(0, 0, 0, 0.55);
+      --badge-bg: #2a214a;
+      --eink-border-width: 1px;
+    }
+
+    [data-theme="sepia"] {
+      --bg-app: #f4ecd8;
+      --bg-surface: #fbf6ea;
+      --bg-surface-elevated: #efe4cc;
+      --bg-input: #f9f3e3;
+      --border-subtle: #dccba9;
+      --border-strong: #bfa77f;
+      --text-primary: #2d241c;
+      --text-secondary: #594a3c;
+      --text-muted: #857360;
+      --accent-primary: #6d28d9;
+      --accent-hover: #5b21b6;
+      --accent-soft: rgba(109, 40, 217, 0.11);
+      --accent-text: #5b21b6;
+      --shadow-card: 0 6px 18px -4px rgba(72, 52, 30, 0.12);
+      --badge-bg: #e7d9be;
+      --eink-border-width: 1px;
+    }
+
+    [data-theme="eink"] {
+      --bg-app: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-surface-elevated: #f5f3ff;
+      --bg-input: #ffffff;
+      --border-subtle: #1e1b2e;
+      --border-strong: #090712;
+      --text-primary: #090712;
+      --text-secondary: #27223d;
+      --text-muted: #4b4466;
+      --accent-primary: #5b21b6;
+      --accent-hover: #4c1d95;
+      --accent-soft: #ede9fe;
+      --accent-text: #4c1d95;
+      --shadow-card: none;
+      --badge-bg: #ede9fe;
+      --eink-border-width: 1.5px;
+    }
+
+    /* Base Theme Application */
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .theme-surface {
+      background-color: var(--bg-surface);
+      border: var(--eink-border-width) solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+    }
+
+    .theme-elevated {
+      background-color: var(--bg-surface-elevated);
+      border: var(--eink-border-width) solid var(--border-subtle);
+    }
+
+    .theme-input {
+      background-color: var(--bg-input);
+      border: var(--eink-border-width) solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .theme-input:focus {
+      outline: none;
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .theme-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .theme-text-secondary {
+      color: var(--text-secondary);
+    }
+
+    .theme-text-muted {
+      color: var(--text-muted);
+    }
+
+    .theme-accent-bg {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+    }
+
+    .theme-accent-bg:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .theme-accent-soft {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .theme-border {
+      border-color: var(--border-subtle);
+    }
+
+    /* Formatted Citation HTML Rendering Styles */
+    .csl-bib-body,
+    .csl-entry {
+      line-height: 1.65;
+      word-break: break-word;
+    }
+    .csl-entry i,
+    .csl-entry em {
+      font-style: italic;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-violet-500 selection:text-white">
+
+  <!-- ==========================================================================
+       TOP APP BAR
+       ========================================================================== -->
+  <header class="sticky top-0 z-30 theme-surface border-x-0 border-t-0 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Left: Drawer Toggle & Brand -->
+      <div class="flex items-center gap-2.5">
+        <button
+          id="openDrawerBtn"
+          type="button"
+          aria-label="Open Saved Citations Library"
+          class="relative p-2.5 rounded-xl theme-elevated hover:opacity-90 active:scale-95 transition flex items-center gap-2 cursor-pointer"
+        >
+          <!-- Library / Drawer Icon -->
+          <svg class="w-5 h-5" style="color: var(--accent-primary)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span class="hidden sm:inline text-sm font-medium">Library</span>
+          <span
+            id="citationCountBadge"
+            class="inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1.5 text-xs font-bold rounded-full theme-accent-bg"
+          >0</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl theme-accent-bg flex items-center justify-center font-bold text-base shadow-sm">
+            C
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">CiteViolet</h1>
+            <p class="text-[11px] theme-text-muted hidden xs:block mt-0.5">CSL &amp; BibTeX Studio</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 3-Mode Reading Theme Switcher -->
+      <div class="flex items-center p-1 rounded-xl theme-elevated gap-1" role="group" aria-label="Reading Theme Switcher">
+        <button
+          type="button"
+          data-theme-btn="night"
+          onclick="setTheme('night')"
+          title="Night Mode"
+          class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <span class="hidden md:inline">Night</span>
+        </button>
+
+        <button
+          type="button"
+          data-theme-btn="sepia"
+          onclick="setTheme('sepia')"
+          title="Sepia Paper Mode"
+          class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span class="hidden md:inline">Sepia</span>
+        </button>
+
+        <button
+          type="button"
+          data-theme-btn="eink"
+          onclick="setTheme('eink')"
+          title="E-ink Day Mode"
+          class="theme-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <span class="hidden md:inline">E-ink</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================================================
+       ACTIVE CSL STATUS PILL BANNER
+       ========================================================================== -->
+  <div class="max-w-3xl w-full mx-auto px-4 pt-4">
+    <div class="theme-elevated rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full shrink-0" style="background-color: var(--accent-primary)"></span>
+        <span class="theme-text-muted shrink-0">Active CSL Style:</span>
+        <span id="activeCslBannerName" class="font-semibold truncate">APA 7th Edition</span>
+      </div>
+      <button
+        type="button"
+        onclick="switchBottomTab('csl')"
+        class="shrink-0 font-semibold px-2.5 py-1 rounded-lg theme-accent-soft hover:opacity-85 transition cursor-pointer"
+      >
+        Change
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       MAIN CONTENT AREA (Bottom Navigation Views)
+       ========================================================================== -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4 pb-28">
+
+    <!-- ========================================================================
+         VIEW 1: CITATION GENERATION
+         ======================================================================== -->
+    <section id="view-generate" class="space-y-5">
+      <!-- Input Method Segmented Control -->
+      <div class="theme-surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-base font-bold tracking-tight">Generate Citation</h2>
+          <div class="grid grid-cols-3 p-1 rounded-xl theme-elevated gap-1" role="tablist">
+            <button
+              type="button"
+              id="tab-source-doi"
+              onclick="switchSourceTab('doi')"
+              class="source-tab py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer"
+            >DOI Lookup</button>
+            <button
+              type="button"
+              id="tab-source-bibtex"
+              onclick="switchSourceTab('bibtex')"
+              class="source-tab py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer"
+            >BibTeX</button>
+            <button
+              type="button"
+              id="tab-source-manual"
+              onclick="switchSourceTab('manual')"
+              class="source-tab py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer"
+            >Manual</button>
+          </div>
+        </div>
+
+        <!-- PANEL A: DOI INPUT -->
+        <div id="panel-source-doi" class="space-y-3">
+          <label for="doiInput" class="block text-xs font-medium theme-text-secondary">
+            Enter DOI or Crossref/DOI URL
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="doiInput"
+              type="text"
+              placeholder="e.g. 10.1038/s41586-020-2649-2"
+              class="theme-input flex-1 rounded-xl px-3.5 py-3 text-sm font-mono"
+            />
+            <button
+              id="fetchDoiBtn"
+              type="button"
+              onclick="handleDoiGenerate()"
+              class="theme-accent-bg rounded-xl px-5 py-3 text-sm font-semibold shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            >
+              <span>Fetch &amp; Cite</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-[11px] theme-text-muted">Try sample:</span>
+            <button
+              type="button"
+              onclick="fillSampleDoi('10.1038/s41586-020-2649-2')"
+              class="text-[11px] px-2.5 py-1 rounded-lg theme-elevated theme-text-secondary hover:opacity-80 transition font-mono cursor-pointer"
+            >10.1038/s41586-020-2649-2</button>
+            <button
+              type="button"
+              onclick="fillSampleDoi('10.1145/3290605.3300233')"
+              class="text-[11px] px-2.5 py-1 rounded-lg theme-elevated theme-text-secondary hover:opacity-80 transition font-mono cursor-pointer"
+            >10.1145/3290605.3300233</button>
+          </div>
+        </div>
+
+        <!-- PANEL B: BIBTEX INPUT -->
+        <div id="panel-source-bibtex" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="bibtexInput" class="block text-xs font-medium theme-text-secondary">
+              Paste Raw BibTeX Entry
+            </label>
+            <button
+              type="button"
+              onclick="fillSampleBibtex()"
+              class="text-[11px] font-semibold theme-accent-soft px-2.5 py-1 rounded-lg cursor-pointer"
+            >Insert Sample BibTeX</button>
+          </div>
+          <textarea
+            id="bibtexInput"
+            rows="6"
+            placeholder="@article{vaswani2017attention,&#10;  title={Attention is all you need},&#10;  author={Vaswani, Ashish and Shazeer, Noam},&#10;  journal={Advances in neural information processing systems},&#10;  volume={30},&#10;  year={2017}&#10;}"
+            class="theme-input w-full rounded-xl p-3.5 text-xs font-mono leading-relaxed"
+          ></textarea>
+          <button
+            type="button"
+            onclick="handleBibtexGenerate()"
+            class="theme-accent-bg w-full sm:w-auto rounded-xl px-5 py-3 text-sm font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
+          >
+            Parse &amp; Generate Citation
+          </button>
+        </div>
+
+        <!-- PANEL C: MANUAL ENTRY FORM -->
+        <form id="panel-source-manual" onsubmit="handleManualGenerate(event)" class="hidden space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="manualType" class="block text-xs font-medium theme-text-secondary mb-1">Source Type</label>
+              <select id="manualType" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm">
+                <option value="article-journal">Journal Article</option>
+                <option value="book">Book</option>
+                <option value="paper-conference">Conference Paper</option>
+                <option value="webpage">Webpage / Online Resource</option>
+              </select>
+            </div>
+            <div>
+              <label for="manualYear" class="block text-xs font-medium theme-text-secondary mb-1">Publication Year *</label>
+              <input id="manualYear" type="number" min="1000" max="2099" required placeholder="2025" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label for="manualTitle" class="block text-xs font-medium theme-text-secondary mb-1">Title *</label>
+            <input id="manualTitle" type="text" required placeholder="Enter full title of work" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+
+          <div>
+            <label for="manualAuthors" class="block text-xs font-medium theme-text-secondary mb-1">
+              Authors * <span class="theme-text-muted font-normal">(Separate multiple authors with semicolons `;`)</span>
+            </label>
+            <input id="manualAuthors" type="text" required placeholder="Ada Lovelace; Alan Turing" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="manualContainer" class="block text-xs font-medium theme-text-secondary mb-1">Journal / Publisher / Site</label>
+              <input id="manualContainer" type="text" placeholder="Nature / MIT Press" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label for="manualUrlDoi" class="block text-xs font-medium theme-text-secondary mb-1">DOI or URL</label>
+              <input id="manualUrlDoi" type="text" placeholder="10.1000/xyz123 or https://..." class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="manualVolume" class="block text-xs font-medium theme-text-secondary mb-1">Volume</label>
+              <input id="manualVolume" type="text" placeholder="12" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label for="manualIssue" class="block text-xs font-medium theme-text-secondary mb-1">Issue</label>
+              <input id="manualIssue" type="text" placeholder="4" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label for="manualPages" class="block text-xs font-medium theme-text-secondary mb-1">Pages</label>
+              <input id="manualPages" type="text" placeholder="101-118" class="theme-input w-full rounded-xl px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div class="pt-1">
+            <button
+              type="submit"
+              class="theme-accent-bg w-full sm:w-auto rounded-xl px-5 py-3 text-sm font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
+            >
+              Generate Citation
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- LIVE FORMATTED OUTPUT PREVIEW CARD -->
+      <div id="previewCard" class="theme-surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold uppercase tracking-wider theme-text-secondary">Formatted Output</h3>
+            <span id="previewStyleTag" class="text-[11px] font-semibold px-2 py-0.5 rounded-md theme-accent-soft">APA 7th</span>
+          </div>
+          <span id="previewStatusBadge" class="text-[11px] theme-text-muted">Ready</span>
+        </div>
+
+        <!-- Bibliography Entry Box -->
+        <div class="theme-elevated rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wide theme-text-muted">Bibliography Reference</span>
+            <button
+              type="button"
+              onclick="copyCurrentBibliography()"
+              class="text-xs font-semibold px-2.5 py-1 rounded-lg theme-accent-soft hover:opacity-85 transition flex items-center gap-1 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+          <div id="formattedBibOutput" class="text-sm leading-relaxed select-all">
+            <span class="theme-text-muted italic">Generate a citation using DOI, BibTeX, or Manual entry above to preview formatted output here.</span>
+          </div>
+        </div>
+
+        <!-- In-Text Citation Box -->
+        <div class="theme-elevated rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <span class="block text-[11px] font-semibold uppercase tracking-wide theme-text-muted">In-Text Citation</span>
+            <p id="formattedInTextOutput" class="text-sm font-medium truncate mt-0.5">—</p>
+          </div>
+          <button
+            type="button"
+            onclick="copyCurrentInText()"
+            class="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg theme-accent-soft hover:opacity-85 transition cursor-pointer"
+          >
+            Copy In-Text
+          </button>
+        </div>
+
+        <!-- Action Buttons: Save to IndexedDB & Copy BibTeX -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button
+            id="saveCitationBtn"
+            type="button"
+            onclick="saveCurrentCitationToLibrary()"
+            disabled
+            class="theme-accent-bg disabled:opacity-40 disabled:cursor-not-allowed rounded-xl px-4 py-3 text-sm font-semibold shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+            </svg>
+            <span>Save to Library</span>
+          </button>
+
+          <button
+            id="copyCurrentBibtexBtn"
+            type="button"
+            onclick="copyCurrentBibtex()"
+            disabled
+            class="theme-elevated disabled:opacity-40 disabled:cursor-not-allowed rounded-xl px-4 py-3 text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            <span>Copy BibTeX</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW 2: CSL CONFIGURATION
+         ======================================================================== -->
+    <section id="view-csl" class="hidden space-y-5">
+      <!-- Active CSL Selector Card -->
+      <div class="theme-surface rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold tracking-tight">CSL Style Configuration</h2>
+          <p class="text-xs theme-text-secondary mt-0.5">
+            Select a built-in citation style or import any Citation Style Language (<code class="font-mono">.csl</code>) XML file.
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <label for="cslStyleSelect" class="block text-xs font-semibold uppercase tracking-wide theme-text-secondary">
+            Active Citation Style
+          </label>
+          <select
+            id="cslStyleSelect"
+            onchange="handleActiveCslChange(this.value)"
+            class="theme-input w-full rounded-xl px-3.5 py-3 text-sm font-medium cursor-pointer"
+          ></select>
+        </div>
+      </div>
+
+      <!-- Import Custom CSL: Upload File OR Fetch URL -->
+      <div class="theme-surface rounded-2xl p-4 sm:p-5 space-y-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider theme-text-secondary">Import Custom CSL Style</h3>
+
+        <!-- Method 1: Upload .csl File -->
+        <div class="space-y-2">
+          <label class="block text-xs font-medium theme-text-secondary">Upload local <code class="font-mono">.csl</code> or <code class="font-mono">.xml</code> file</label>
+          <label
+            for="cslFileInput"
+            id="cslDropzone"
+            class="theme-elevated border-dashed rounded-2xl p-5 flex flex-col items-center justify-center text-center cursor-pointer hover:opacity-90 transition"
+          >
+            <svg class="w-8 h-8 mb-2" style="color: var(--accent-primary)" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <span class="text-sm font-semibold">Tap to choose a .csl file</span>
+            <span class="text-xs theme-text-muted mt-1">or drag and drop XML stylesheet here</span>
+            <input id="cslFileInput" type="file" accept=".csl,.xml,text/xml,application/xml" class="hidden" onchange="handleCslFileUpload(event)" />
+          </label>
+        </div>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t theme-border"></div>
+          <span class="flex-shrink mx-3 text-[11px] uppercase tracking-wider theme-text-muted">OR FETCH FROM URL</span>
+          <div class="flex-grow border-t theme-border"></div>
+        </div>
+
+        <!-- Method 2: Fetch CSL from URL -->
+        <div class="space-y-2.5">
+          <label for="cslUrlInput" class="block text-xs font-medium theme-text-secondary">
+            Remote CSL XML URL (e.g., GitHub raw CSL repository)
+          </label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="cslUrlInput"
+              type="url"
+              placeholder="https://raw.githubusercontent.com/citation-style-language/styles/master/ieee.csl"
+              class="theme-input flex-1 rounded-xl px-3.5 py-3 text-xs font-mono"
+            />
+            <button
+              id="fetchCslUrlBtn"
+              type="button"
+              onclick="handleCslUrlFetch()"
+              class="theme-accent-bg rounded-xl px-5 py-3 text-sm font-semibold shadow-sm active:scale-[0.98] transition shrink-0 cursor-pointer"
+            >
+              Load CSL URL
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            <span class="text-[11px] theme-text-muted">Quick presets from CSL Repo:</span>
+            <button
+              type="button"
+              onclick="quickLoadCslPreset('https://raw.githubusercontent.com/citation-style-language/styles/master/ieee.csl')"
+              class="text-[11px] px-2.5 py-1 rounded-lg theme-elevated theme-text-secondary hover:opacity-80 transition cursor-pointer"
+            >IEEE (GitHub)</button>
+            <button
+              type="button"
+              onclick="quickLoadCslPreset('https://raw.githubusercontent.com/citation-style-language/styles/master/nature.csl')"
+              class="text-[11px] px-2.5 py-1 rounded-lg theme-elevated theme-text-secondary hover:opacity-80 transition cursor-pointer"
+            >Nature (GitHub)</button>
+            <button
+              type="button"
+              onclick="quickLoadCslPreset('https://raw.githubusercontent.com/citation-style-language/styles/master/chicago-author-date.csl')"
+              class="text-[11px] px-2.5 py-1 rounded-lg theme-elevated theme-text-secondary hover:opacity-80 transition cursor-pointer"
+            >Chicago Author-Date</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Custom CSL Styles List (IndexedDB) -->
+      <div class="theme-surface rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold uppercase tracking-wider theme-text-secondary">Saved Custom CSL Styles</h3>
+          <span id="customCslCount" class="text-xs font-semibold px-2 py-0.5 rounded-full theme-accent-soft">0 saved</span>
+        </div>
+        <div id="customCslList" class="space-y-2.5">
+          <p class="text-xs theme-text-muted py-3 text-center">No custom CSL files uploaded yet. Imported styles are saved locally in IndexedDB.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================================================
+       BOTTOM NAVIGATION BAR (Mobile-First)
+       ========================================================================== -->
+  <nav
+    aria-label="Primary Bottom Navigation"
+    class="fixed bottom-0 inset-x-0 z-30 theme-surface border-x-0 border-b-0 backdrop-blur-md"
+  >
+    <div class="max-w-3xl mx-auto px-4 h-16 grid grid-cols-2 gap-2 items-center">
+      <button
+        type="button"
+        id="nav-btn-generate"
+        onclick="switchBottomTab('generate')"
+        class="bottom-nav-btn h-12 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold transition cursor-pointer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>Citation Generation</span>
+      </button>
+
+      <button
+        type="button"
+        id="nav-btn-csl"
+        onclick="switchBottomTab('csl')"
+        class="bottom-nav-btn h-12 rounded-xl flex items-center justify-center gap-2 text-sm font-semibold transition cursor-pointer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>CSL Configuration</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==========================================================================
+       SLIDE-OVER NAVIGATION DRAWER (Saved Citation List + Search + Export)
+       ========================================================================== -->
+  <!-- Backdrop -->
+  <div
+    id="drawerBackdrop"
+    onclick="closeDrawer()"
+    class="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs hidden transition-opacity opacity-0"
+  ></div>
+
+  <!-- Drawer Panel -->
+  <aside
+    id="citationDrawer"
+    aria-label="Saved Citations Library Drawer"
+    class="fixed inset-y-0 left-0 z-50 w-full max-w-md theme-surface border-y-0 border-l-0 flex flex-col transform -translate-x-full transition-transform duration-300 ease-out"
+  >
+    <!-- Drawer Header -->
+    <div class="p-4 border-b theme-border flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl theme-accent-soft flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-base font-bold leading-tight">Citation Library</h2>
+          <p id="drawerSubtitle" class="text-[11px] theme-text-muted">0 citations in IndexedDB</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onclick="closeDrawer()"
+        aria-label="Close Drawer"
+        class="p-2 rounded-xl theme-elevated hover:opacity-85 transition cursor-pointer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="p-3.5 border-b theme-border space-y-2.5">
+      <div class="relative">
+        <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 theme-text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          id="librarySearchInput"
+          type="search"
+          oninput="renderSavedCitationsList()"
+          placeholder="Search by title, author, year, or DOI..."
+          class="theme-input w-full rounded-xl pl-10 pr-3.5 py-2.5 text-xs"
+        />
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <select
+          id="libraryTypeFilter"
+          onchange="renderSavedCitationsList()"
+          class="theme-input rounded-lg px-2.5 py-1.5 text-xs cursor-pointer"
+        >
+          <option value="all">All Types</option>
+          <option value="article-journal">Journal Articles</option>
+          <option value="book">Books</option>
+          <option value="paper-conference">Conference</option>
+          <option value="webpage">Webpages</option>
+        </select>
+
+        <button
+          type="button"
+          onclick="exportAllCitationsBibtex()"
+          class="theme-accent-bg rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-xs active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export All (.bib)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Saved Citation Cards -->
+    <div id="savedCitationsContainer" class="flex-1 overflow-y-auto p-3.5 space-y-3">
+      <!-- Dynamically populated from IndexedDB -->
+    </div>
+  </aside>
+
+  <!-- ==========================================================================
+       TOAST NOTIFICATION BANNER
+       ========================================================================== -->
+  <div
+    id="toastContainer"
+    aria-live="polite"
+    class="fixed top-20 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none flex flex-col gap-2"
+  ></div>
+
+  <!-- ==========================================================================
+       APPLICATION JAVASCRIPT LOGIC
+       ========================================================================== -->
+  <script>
+    /**
+     * CiteViolet Application State & Core Modules
+     * - IndexedDB Persistence (`CitationsDB` with `citations` and `csl_styles` stores)
+     * - Citation.js Formatting Engine (APA, IEEE, Harvard, Vancouver, plus custom CSL XML)
+     * - Theme Management (Night, Sepia, E-ink Day)
+     * - BibTeX Export & Clipboard Utilities
+     */
+
+    // Resolve Citation.js global object safely
+    const Cite = window.Cite || (typeof require !== 'undefined' ? require('citation-js') : null);
+
+    // Built-in CSL style identifiers supported natively by citation-js
+    const BUILTIN_CSL_STYLES = [
+      { id: 'apa', name: 'APA 7th Edition (Built-in)', builtin: true },
+      { id: 'vancouver', name: 'Vancouver (Built-in)', builtin: true },
+      { id: 'harvard1', name: 'Harvard Cite Them Right (Built-in)', builtin: true }
+    ];
+
+    // Global Application State
+    const appState = {
+      theme: localStorage.getItem('citeviolet_theme') || 'night',
+      activeBottomTab: 'generate',
+      activeSourceTab: 'doi',
+      activeCslId: localStorage.getItem('citeviolet_active_csl') || 'apa',
+      customStyles: [],      // Loaded from IndexedDB
+      savedCitations: [],    // Loaded from IndexedDB
+      currentCitation: null  // { cslJson, formattedHtml, formattedText, inText, bibtex, title, authorsText, year, type }
+    };
+
+    /* ==========================================================================
+       1. INDEXEDDB WRAPPER (`CitationsDB`)
+       ========================================================================== */
+    const DB_NAME = 'CitationsDB';
+    const DB_VERSION = 1;
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains('citations')) {
+            const citationStore = db.createObjectStore('citations', { keyPath: 'id' });
+            citationStore.createIndex('createdAt', 'createdAt', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('csl_styles')) {
+            db.createObjectStore('csl_styles', { keyPath: 'id' });
+          }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function dbGetAll(storeName) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbPut(storeName, item) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(item);
+        req.onsuccess = () => resolve(item);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDelete(storeName, id) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    /* ==========================================================================
+       2. THEME ENGINE (Night, Sepia, E-ink Day)
+       ========================================================================== */
+    function setTheme(themeName) {
+      appState.theme = themeName;
+      document.documentElement.setAttribute('data-theme', themeName);
+      localStorage.setItem('citeviolet_theme', themeName);
+
+      // Update active button state
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        const isTarget = btn.getAttribute('data-theme-btn') === themeName;
+        if (isTarget) {
+          btn.style.backgroundColor = 'var(--accent-primary)';
+          btn.style.color = '#ffffff';
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.style.color = 'var(--text-secondary)';
+        }
+      });
+    }
+
+    /* ==========================================================================
+       3. NAVIGATION & DRAWER CONTROLS
+       ========================================================================== */
+    function switchBottomTab(tab) {
+      appState.activeBottomTab = tab;
+      const genView = document.getElementById('view-generate');
+      const cslView = document.getElementById('view-csl');
+      const genBtn = document.getElementById('nav-btn-generate');
+      const cslBtn = document.getElementById('nav-btn-csl');
+
+      if (tab === 'generate') {
+        genView.classList.remove('hidden');
+        cslView.classList.add('hidden');
+        genBtn.style.backgroundColor = 'var(--accent-soft)';
+        genBtn.style.color = 'var(--accent-text)';
+        cslBtn.style.backgroundColor = 'transparent';
+        cslBtn.style.color = 'var(--text-secondary)';
+      } else {
+        genView.classList.add('hidden');
+        cslView.classList.remove('hidden');
+        cslBtn.style.backgroundColor = 'var(--accent-soft)';
+        cslBtn.style.color = 'var(--accent-text)';
+        genBtn.style.backgroundColor = 'transparent';
+        genBtn.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    function switchSourceTab(source) {
+      appState.activeSourceTab = source;
+      ['doi', 'bibtex', 'manual'].forEach((key) => {
+        const btn = document.getElementById(`tab-source-${key}`);
+        const panel = document.getElementById(`panel-source-${key}`);
+        if (key === source) {
+          btn.style.backgroundColor = 'var(--accent-primary)';
+          btn.style.color = '#ffffff';
+          panel.classList.remove('hidden');
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.style.color = 'var(--text-secondary)';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    function openDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      const drawer = document.getElementById('citationDrawer');
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('-translate-x-full');
+      });
+    }
+
+    function closeDrawer() {
+      const backdrop = document.getElementById('drawerBackdrop');
+      const drawer = document.getElementById('citationDrawer');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('-translate-x-full');
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+      }, 280);
+    }
+
+    document.getElementById('openDrawerBtn').addEventListener('click', openDrawer);
+
+    /* ==========================================================================
+       4. CITATION.JS FORMATTING & CSL REGISTRATION
+       ========================================================================== */
+    function registerCustomCslInEngine(styleId, xmlString) {
+      try {
+        if (!Cite || !Cite.CSL || !Cite.CSL.register) return false;
+        const templates = Cite.CSL.register.get('templates');
+        if (templates && typeof templates.add === 'function') {
+          templates.add(styleId, xmlString);
+          return true;
+        }
+        // Fallback plugin config registration
+        const config = Cite.plugins.config.get('@csl');
+        if (config && config.templates) {
+          config.templates.add(styleId, xmlString);
+          return true;
+        }
+      } catch (err) {
+        console.error('CSL registration warning:', err);
+      }
+      return false;
+    }
+
+    function getStyleDisplayName(styleId) {
+      const builtin = BUILTIN_CSL_STYLES.find((s) => s.id === styleId);
+      if (builtin) return builtin.name.replace(' (Built-in)', '');
+      const custom = appState.customStyles.find((s) => s.id === styleId);
+      return custom ? custom.name : styleId.toUpperCase();
+    }
+
+    function formatCiteInstance(citeObj) {
+      const templateId = appState.activeCslId || 'apa';
+
+      // Format Bibliography HTML and Plain Text
+      let formattedHtml = '';
+      let formattedText = '';
+      let inText = '';
+
+      try {
+        formattedHtml = citeObj.format('bibliography', {
+          format: 'html',
+          template: templateId,
+          lang: 'en-US'
+        });
+        formattedText = citeObj.format('bibliography', {
+          format: 'text',
+          template: templateId,
+          lang: 'en-US'
+        }).trim();
+        inText = citeObj.format('citation', {
+          format: 'text',
+          template: templateId,
+          lang: 'en-US'
+        }).trim();
+      } catch (err) {
+        console.warn('Fallback to APA due to template formatting error:', err);
+        formattedHtml = citeObj.format('bibliography', { format: 'html', template: 'apa', lang: 'en-US' });
+        formattedText = citeObj.format('bibliography', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
+        inText = citeObj.format('citation', { format: 'text', template: 'apa', lang: 'en-US' }).trim();
+      }
+
+      // Generate BibTeX representation
+      const bibtex = citeObj.format('bibtex').trim();
+      const cslDataArray = citeObj.get({ format: 'real', type: 'json' });
+      const primaryItem = cslDataArray[0] || {};
+
+      // Extract readable metadata for library cards & search
+      const authorsList = (primaryItem.author || []).map((a) => {
+        if (a.literal) return a.literal;
+        return [a.given, a.family].filter(Boolean).join(' ');
+      });
+      const year =
+        primaryItem.issued &&
+        primaryItem.issued['date-parts'] &&
+        primaryItem.issued['date-parts'][0]
+          ? String(primaryItem.issued['date-parts'][0][0])
+          : 'n.d.';
+
+      return {
+        cslJson: primaryItem,
+        formattedHtml,
+        formattedText,
+        inText: inText || '(Author, Year)',
+        bibtex,
+        title: primaryItem.title || 'Untitled Reference',
+        authorsText: authorsList.join(', ') || 'Unknown Author',
+        year,
+        type: primaryItem.type || 'article-journal',
+        doi: primaryItem.DOI || ''
+      };
+    }
+
+    function updatePreviewUI(citationData) {
+      appState.currentCitation = citationData;
+
+      const bibEl = document.getElementById('formattedBibOutput');
+      const inTextEl = document.getElementById('formattedInTextOutput');
+      const styleTag = document.getElementById('previewStyleTag');
+      const statusBadge = document.getElementById('previewStatusBadge');
+      const saveBtn = document.getElementById('saveCitationBtn');
+      const copyBibBtn = document.getElementById('copyCurrentBibtexBtn');
+
+      styleTag.textContent = getStyleDisplayName(appState.activeCslId);
+
+      if (!citationData) {
+        bibEl.innerHTML = `<span class="theme-text-muted italic">Generate a citation using DOI, BibTeX, or Manual entry above to preview formatted output here.</span>`;
+        inTextEl.textContent = '—';
+        statusBadge.textContent = 'Ready';
+        saveBtn.disabled = true;
+        copyBibBtn.disabled = true;
+        return;
+      }
+
+      bibEl.innerHTML = citationData.formattedHtml;
+      inTextEl.textContent = citationData.inText;
+      statusBadge.textContent = 'Formatted';
+      saveBtn.disabled = false;
+      copyBibBtn.disabled = false;
+    }
+
+    /* ==========================================================================
+       5. CITATION INPUT HANDLERS (DOI, BIBTEX, MANUAL)
+       ========================================================================== */
+    function fillSampleDoi(doi) {
+      document.getElementById('doiInput').value = doi;
+      handleDoiGenerate();
+    }
+
+    async function handleDoiGenerate() {
+      const rawInput = document.getElementById('doiInput').value.trim();
+      if (!rawInput) {
+        showToast('Please enter a DOI identifier.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('fetchDoiBtn');
+      const statusBadge = document.getElementById('previewStatusBadge');
+      btn.disabled = true;
+      btn.innerHTML = `<span>Fetching...</span>`;
+      statusBadge.textContent = 'Querying DOI...';
+
+      try {
+        const citeObj = await Cite.async(rawInput);
+        const formatted = formatCiteInstance(citeObj);
+        updatePreviewUI(formatted);
+        showToast('Citation generated from DOI!', 'success');
+      } catch (err) {
+        console.error(err);
+        statusBadge.textContent = 'Error';
+        showToast('Could not resolve DOI. Check format or network connection.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>Fetch &amp; Cite</span>`;
+      }
+    }
+
+    function fillSampleBibtex() {
+      document.getElementById('bibtexInput').value = `@article{vaswani2017attention,
+  title={Attention is all you need},
+  author={Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and Gomez, Aidan N and Kaiser, Lukasz and Polosukhin, Illia},
+  journal={Advances in neural information processing systems},
+  volume={30},
+  pages={5998--6008},
+  year={2017}
+}`;
+    }
+
+    function handleBibtexGenerate() {
+      const bibtexRaw = document.getElementById('bibtexInput').value.trim();
+      if (!bibtexRaw) {
+        showToast('Please paste a BibTeX entry first.', 'error');
+        return;
+      }
+
+      try {
+        const citeObj = new Cite(bibtexRaw);
+        const formatted = formatCiteInstance(citeObj);
+        updatePreviewUI(formatted);
+        showToast('BibTeX parsed and formatted!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Invalid BibTeX syntax. Verify braces and fields.', 'error');
+      }
+    }
+
+    function handleManualGenerate(event) {
+      event.preventDefault();
+
+      const type = document.getElementById('manualType').value;
+      const year = parseInt(document.getElementById('manualYear').value, 10);
+      const title = document.getElementById('manualTitle').value.trim();
+      const authorsRaw = document.getElementById('manualAuthors').value.trim();
+      const container = document.getElementById('manualContainer').value.trim();
+      const urlOrDoi = document.getElementById('manualUrlDoi').value.trim();
+      const volume = document.getElementById('manualVolume').value.trim();
+      const issue = document.getElementById('manualIssue').value.trim();
+      const page = document.getElementById('manualPages').value.trim();
+
+      // Parse semicolon-separated authors into CSL-JSON name objects
+      const authors = authorsRaw
+        .split(';')
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .map((fullName) => {
+          if (fullName.includes(',')) {
+            const [family, given] = fullName.split(',').map((s) => s.trim());
+            return { family, given };
+          }
+          const parts = fullName.split(/\s+/);
+          if (parts.length === 1) return { family: parts[0] };
+          const family = parts.pop();
+          const given = parts.join(' ');
+          return { family, given };
+        });
+
+      const cslEntry = {
+        id: 'manual-' + Date.now(),
+        type,
+        title,
+        author: authors,
+        issued: { 'date-parts': [[year]] }
+      };
+
+      if (container) {
+        if (type === 'book') {
+          cslEntry.publisher = container;
+        } else {
+          cslEntry['container-title'] = container;
+        }
+      }
+      if (volume) cslEntry.volume = volume;
+      if (issue) cslEntry.issue = issue;
+      if (page) cslEntry.page = page;
+
+      if (urlOrDoi) {
+        if (urlOrDoi.startsWith('10.')) {
+          cslEntry.DOI = urlOrDoi;
+        } else {
+          cslEntry.URL = urlOrDoi;
+        }
+      }
+
+      try {
+        const citeObj = new Cite(cslEntry);
+        const formatted = formatCiteInstance(citeObj);
+        updatePreviewUI(formatted);
+        showToast('Manual citation generated!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to format manual entry.', 'error');
+      }
+    }
+
+    /* ==========================================================================
+       6. CUSTOM CSL UPLOAD, URL FETCH & INDEXEDDB PERSISTENCE
+       ========================================================================== */
+    function parseCslMetadata(xmlString, fallbackName) {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlString, 'application/xml');
+        const parseError = doc.querySelector('parsererror');
+        if (parseError) return null;
+
+        const styleNode = doc.querySelector('style');
+        if (!styleNode) return null;
+
+        const titleNode = doc.querySelector('info > title');
+        const title = titleNode && titleNode.textContent.trim()
+          ? titleNode.textContent.trim()
+          : fallbackName;
+
+        return { title };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function saveAndActivateCustomCsl(xmlString, fallbackName, sourceLabel) {
+      const meta = parseCslMetadata(xmlString, fallbackName);
+      if (!meta) {
+        showToast('Invalid CSL XML file. Ensure it contains a valid <style> root element.', 'error');
+        return;
+      }
+
+      const styleId = 'custom-' + Date.now();
+      const styleRecord = {
+        id: styleId,
+        name: meta.title,
+        xml: xmlString,
+        source: sourceLabel,
+        addedAt: Date.now()
+      };
+
+      registerCustomCslInEngine(styleId, xmlString);
+      await dbPut('csl_styles', styleRecord);
+      appState.customStyles = await dbGetAll('csl_styles');
+
+      // Automatically switch active style to newly uploaded CSL
+      await handleActiveCslChange(styleId);
+      renderCslSelectorsAndList();
+      showToast(`Loaded CSL style: ${meta.title}`, 'success');
+    }
+
+    function handleCslFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const xmlText = e.target.result;
+        const cleanName = file.name.replace(/\.(csl|xml)$/i, '');
+        await saveAndActivateCustomCsl(xmlText, cleanName, `File: ${file.name}`);
+        event.target.value = '';
+      };
+      reader.onerror = () => showToast('Error reading local CSL file.', 'error');
+      reader.readAsText(file);
+    }
+
+    // Drag-and-drop support on CSL dropzone
+    const dropzone = document.getElementById('cslDropzone');
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = 'var(--accent-primary)';
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.style.borderColor = 'var(--border-subtle)';
+    });
+    dropzone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dropzone.style.borderColor = 'var(--border-subtle)';
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const cleanName = file.name.replace(/\.(csl|xml)$/i, '');
+      await saveAndActivateCustomCsl(text, cleanName, `File: ${file.name}`);
+    });
+
+    function quickLoadCslPreset(url) {
+      document.getElementById('cslUrlInput').value = url;
+      handleCslUrlFetch();
+    }
+
+    async function handleCslUrlFetch() {
+      const urlInput = document.getElementById('cslUrlInput');
+      let url = urlInput.value.trim();
+      if (!url) {
+        showToast('Enter a valid CSL XML URL.', 'error');
+        return;
+      }
+
+      // Automatically convert standard GitHub blob URLs to raw.githubusercontent.com
+      if (url.includes('github.com/') && url.includes('/blob/')) {
+        url = url
+          .replace('https://github.com/', 'https://raw.githubusercontent.com/')
+          .replace('/blob/', '/');
+      }
+
+      const btn = document.getElementById('fetchCslUrlBtn');
+      btn.disabled = true;
+      btn.textContent = 'Loading...';
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const xmlText = await response.text();
+        const urlFilename = url.split('/').pop().replace(/\.(csl|xml)$/i, '') || 'Remote CSL Style';
+        await saveAndActivateCustomCsl(xmlText, urlFilename, url);
+        urlInput.value = '';
+      } catch (err) {
+        console.error('CSL URL fetch error:', err);
+        showToast('Failed to fetch CSL URL (check CORS or URL validity).', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Load CSL URL';
+      }
+    }
+
+    async function handleActiveCslChange(newStyleId) {
+      appState.activeCslId = newStyleId;
+      localStorage.setItem('citeviolet_active_csl', newStyleId);
+
+      const displayName = getStyleDisplayName(newStyleId);
+      document.getElementById('activeCslBannerName').textContent = displayName;
+      document.getElementById('previewStyleTag').textContent = displayName;
+
+      const selectEl = document.getElementById('cslStyleSelect');
+      if (selectEl.value !== newStyleId) {
+        selectEl.value = newStyleId;
+      }
+
+      // Re-format current preview citation immediately if one exists
+      if (appState.currentCitation && appState.currentCitation.cslJson) {
+        const citeObj = new Cite(appState.currentCitation.cslJson);
+        updatePreviewUI(formatCiteInstance(citeObj));
+      }
+    }
+
+    async function deleteCustomCsl(styleId) {
+      await dbDelete('csl_styles', styleId);
+      appState.customStyles = await dbGetAll('csl_styles');
+
+      if (appState.activeCslId === styleId) {
+        await handleActiveCslChange('apa');
+      }
+      renderCslSelectorsAndList();
+      showToast('Custom CSL style removed.', 'info');
+    }
+
+    function renderCslSelectorsAndList() {
+      const selectEl = document.getElementById('cslStyleSelect');
+      const listEl = document.getElementById('customCslList');
+      const countBadge = document.getElementById('customCslCount');
+
+      // Populate <select> dropdown
+      selectEl.innerHTML = '';
+      const builtinGroup = document.createElement('optgroup');
+      builtinGroup.label = 'Built-in Styles';
+      BUILTIN_CSL_STYLES.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.name;
+        builtinGroup.appendChild(opt);
+      });
+      selectEl.appendChild(builtinGroup);
+
+      if (appState.customStyles.length > 0) {
+        const customGroup = document.createElement('optgroup');
+        customGroup.label = 'Custom Imported Styles';
+        appState.customStyles.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = s.name;
+          customGroup.appendChild(opt);
+        });
+        selectEl.appendChild(customGroup);
+      }
+
+      // Ensure valid active selection
+      const allIds = [...BUILTIN_CSL_STYLES.map((s) => s.id), ...appState.customStyles.map((s) => s.id)];
+      if (!allIds.includes(appState.activeCslId)) {
+        appState.activeCslId = 'apa';
+      }
+      selectEl.value = appState.activeCslId;
+      document.getElementById('activeCslBannerName').textContent = getStyleDisplayName(appState.activeCslId);
+      document.getElementById('previewStyleTag').textContent = getStyleDisplayName(appState.activeCslId);
+
+      // Populate Custom CSL Cards
+      countBadge.textContent = `${appState.customStyles.length} saved`;
+      if (appState.customStyles.length === 0) {
+        listEl.innerHTML = `<p class="text-xs theme-text-muted py-3 text-center">No custom CSL files uploaded yet. Imported styles are saved locally in IndexedDB.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = appState.customStyles
+        .sort((a, b) => b.addedAt - a.addedAt)
+        .map((style) => {
+          const isActive = style.id === appState.activeCslId;
+          return `
+            <div class="theme-elevated rounded-xl p-3.5 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <p class="text-sm font-semibold truncate">${escapeHtml(style.name)}</p>
+                  ${isActive ? '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md theme-accent-bg">Active</span>' : ''}
+                </div>
+                <p class="text-[11px] theme-text-muted truncate mt-0.5">${escapeHtml(style.source || 'Custom CSL XML')}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${
+                  !isActive
+                    ? `<button type="button" onclick="handleActiveCslChange('${style.id}'); renderCslSelectorsAndList();" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg theme-accent-soft cursor-pointer">Use</button>`
+                    : ''
+                }
+                <button
+                  type="button"
+                  onclick="deleteCustomCsl('${style.id}')"
+                  title="Delete CSL Style"
+                  class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    /* ==========================================================================
+       7. SAVED CITATION LIBRARY & BIBTEX EXPORT (IndexedDB)
+       ========================================================================== */
+    async function saveCurrentCitationToLibrary() {
+      if (!appState.currentCitation) return;
+
+      const record = {
+        id: 'cit-' + Date.now(),
+        createdAt: Date.now(),
+        styleId: appState.activeCslId,
+        ...appState.currentCitation
+      };
+
+      await dbPut('citations', record);
+      appState.savedCitations = await dbGetAll('citations');
+      renderSavedCitationsList();
+      showToast('Citation saved to IndexedDB library!', 'success');
+    }
+
+    async function deleteSavedCitation(id) {
+      await dbDelete('citations', id);
+      appState.savedCitations = await dbGetAll('citations');
+      renderSavedCitationsList();
+      showToast('Citation removed from library.', 'info');
+    }
+
+    function renderSavedCitationsList() {
+      const container = document.getElementById('savedCitationsContainer');
+      const countBadge = document.getElementById('citationCountBadge');
+      const drawerSubtitle = document.getElementById('drawerSubtitle');
+      const query = document.getElementById('librarySearchInput').value.trim().toLowerCase();
+      const typeFilter = document.getElementById('libraryTypeFilter').value;
+
+      const totalCount = appState.savedCitations.length;
+      countBadge.textContent = totalCount;
+      drawerSubtitle.textContent = `${totalCount} citation${totalCount === 1 ? '' : 's'} in IndexedDB`;
+
+      const filtered = appState.savedCitations
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .filter((item) => {
+          const matchesType = typeFilter === 'all' || item.type === typeFilter;
+          if (!matchesType) return false;
+          if (!query) return true;
+          const haystack = `${item.title} ${item.authorsText} ${item.year} ${item.doi} ${item.formattedText}`.toLowerCase();
+          return haystack.includes(query);
+        });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="theme-elevated rounded-2xl p-6 text-center space-y-2">
+            <p class="text-sm font-semibold">No citations found</p>
+            <p class="text-xs theme-text-muted">
+              ${totalCount === 0 ? 'Generate a citation and click "Save to Library" to build your bibliography.' : 'Try adjusting your search keywords or type filter.'}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((item) => {
+          // Format dynamically using currently active CSL style
+          let liveHtml = item.formattedHtml;
+          try {
+            const c = new Cite(item.cslJson);
+            liveHtml = c.format('bibliography', {
+              format: 'html',
+              template: appState.activeCslId,
+              lang: 'en-US'
+            });
+          } catch (e) {
+            // Keep stored HTML if custom style fails
+          }
+
+          return `
+            <article class="theme-elevated rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md theme-accent-soft">
+                  ${escapeHtml(item.type.replace('-', ' '))} • ${escapeHtml(item.year)}
+                </span>
+                <button
+                  type="button"
+                  onclick="deleteSavedCitation('${item.id}')"
+                  title="Delete Citation"
+                  class="p-1 rounded-lg text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="text-xs leading-relaxed">${liveHtml}</div>
+
+              <div class="flex items-center gap-2 pt-1 border-t theme-border">
+                <button
+                  type="button"
+                  onclick="copySavedCitationText('${item.id}')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg theme-surface text-[11px] font-semibold hover:opacity-85 transition cursor-pointer"
+                >
+                  Copy Citation
+                </button>
+                <button
+                  type="button"
+                  onclick="copySavedCitationBibtex('${item.id}')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg theme-accent-soft text-[11px] font-semibold hover:opacity-85 transition cursor-pointer"
+                >
+                  Copy BibTeX
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function exportAllCitationsBibtex() {
+      if (appState.savedCitations.length === 0) {
+        showToast('Your library is empty. Save citations before exporting.', 'error');
+        return;
+      }
+
+      const bibContent = appState.savedCitations
+        .map((item) => item.bibtex)
+        .filter(Boolean)
+        .join('\n\n');
+
+      const blob = new Blob([bibContent], { type: 'application/x-bibtex;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `citeviolet-library-${dateStamp}.bib`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${appState.savedCitations.length} citations to .bib file!`, 'success');
+    }
+
+    /* ==========================================================================
+       8. CLIPBOARD & TOAST UTILITIES
+       ========================================================================== */
+    function copyTextToClipboard(text, successMessage) {
+      if (!text) return;
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMessage, 'success');
+      } catch (err) {
+        showToast('Unable to copy to clipboard.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyCurrentBibliography() {
+      if (!appState.currentCitation) return;
+      copyTextToClipboard(appState.currentCitation.formattedText, 'Bibliography reference copied!');
+    }
+
+    function copyCurrentInText() {
+      if (!appState.currentCitation) return;
+      copyTextToClipboard(appState.currentCitation.inText, 'In-text citation copied!');
+    }
+
+    function copyCurrentBibtex() {
+      if (!appState.currentCitation) return;
+      copyTextToClipboard(appState.currentCitation.bibtex, 'BibTeX entry copied!');
+    }
+
+    function copySavedCitationText(id) {
+      const item = appState.savedCitations.find((c) => c.id === id);
+      if (!item) return;
+      try {
+        const c = new Cite(item.cslJson);
+        const text = c.format('bibliography', {
+          format: 'text',
+          template: appState.activeCslId,
+          lang: 'en-US'
+        }).trim();
+        copyTextToClipboard(text, 'Formatted citation copied!');
+      } catch (e) {
+        copyTextToClipboard(item.formattedText, 'Formatted citation copied!');
+      }
+    }
+
+    function copySavedCitationBibtex(id) {
+      const item = appState.savedCitations.find((c) => c.id === id);
+      if (!item) return;
+      copyTextToClipboard(item.bibtex, 'BibTeX copied!');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const borderColor =
+        type === 'success'
+          ? 'border-emerald-500'
+          : type === 'error'
+          ? 'border-rose-500'
+          : 'border-violet-500';
+
+      toast.className = `pointer-events-auto theme-surface border-l-4 ${borderColor} rounded-xl px-4 py-3 text-xs font-medium shadow-lg transition-all duration-300 transform translate-y-0 opacity-100`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ==========================================================================
+       9. INITIALIZATION ON PAGE LOAD
+       ========================================================================== */
+    async function initApp() {
+      setTheme(appState.theme);
+      switchBottomTab('generate');
+      switchSourceTab('doi');
+
+      try {
+        // Hydrate custom CSL styles from IndexedDB and register into Citation.js
+        appState.customStyles = await dbGetAll('csl_styles');
+        appState.customStyles.forEach((style) => {
+          registerCustomCslInEngine(style.id, style.xml);
+        });
+
+        // Hydrate saved citations from IndexedDB
+        appState.savedCitations = await dbGetAll('citations');
+      } catch (err) {
+        console.error('IndexedDB initialization error:', err);
+        showToast('Storage warning: IndexedDB unavailable in this context.', 'error');
+      }
+
+      renderCslSelectorsAndList();
+      renderSavedCitationsList();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
