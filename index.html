@@ -960,12 +960,12 @@
     function registerCustomCslInEngine(styleId, xmlString) {
   try {
     if (!Cite || !Cite.plugins || !Cite.plugins.config) {
-      alert(error('Citation.js plugins config is not available'));
+      alert('Citation.js plugins config is not available');
       return false;
     }
     const cslConfig = Cite.plugins.config.get('@csl');
     if (!cslConfig || !cslConfig.templates || typeof cslConfig.templates.add !== 'function') {
-      alert('@csl templates registry not found:', cslConfig));
+      alert('@csl templates registry not found:', cslConfig);
       return false;
     }
     cslConfig.templates.add(styleId, xmlString);
@@ -985,11 +985,11 @@
       return custom ? custom.name : styleId.toUpperCase();
     }
 
-    function formatCiteInstance(citeObj) {
-
+  
     
 function formatCiteInstance(citeObj) {
   const templateId = appState.activeCslId || 'apa';
+  alert(appState.activeCslId);
   const formatOpts = {
     format: 'html',
     template: templateId,
